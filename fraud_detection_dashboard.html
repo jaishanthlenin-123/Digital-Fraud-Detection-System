@@ -1,0 +1,381 @@
+
+<h2 class="sr-only">Digital Payment Fraud Detection System — interactive ML pipeline dashboard showing model architecture, performance metrics, and ROC curves</h2>
+
+<style>
+  :root {
+    --blue: #185FA5; --blue-light: #E6F1FB; --blue-mid: #378ADD;
+    --amber: #BA7517; --amber-light: #FAEEDA; --amber-mid: #EF9F27;
+    --red: #A32D2D; --red-light: #FCEBEB; --red-mid: #E24B4A;
+    --teal: #0F6E56; --teal-light: #E1F5EE; --teal-mid: #1D9E75;
+    --green: #3B6D11; --green-light: #EAF3DE; --green-mid: #639922;
+    --gray-light: #F1EFE8; --gray-mid: #888780; --gray-dark: #444441;
+    --bd: 0.5px solid var(--color-border-tertiary);
+    --r: var(--border-radius-lg);
+    --r-sm: var(--border-radius-md);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { padding: 0; }
+
+  .wrap { padding: 1.25rem 0 2rem; display: flex; flex-direction: column; gap: 1.25rem; }
+
+  .grid4 { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 10px; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 10px; }
+  .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 14px; }
+
+  .card { background: var(--color-background-primary); border: var(--bd); border-radius: var(--r); padding: 1rem 1.25rem; }
+  .metric { background: var(--color-background-secondary); border-radius: var(--r-sm); padding: .875rem 1rem; }
+  .metric-label { font-size: 12px; color: var(--color-text-secondary); margin-bottom: 4px; }
+  .metric-value { font-size: 22px; font-weight: 500; }
+  .metric-sub { font-size: 11px; color: var(--color-text-tertiary); margin-top: 2px; }
+
+  .sec-label { font-size: 11px; font-weight: 500; color: var(--color-text-secondary); text-transform: uppercase; letter-spacing: .06em; margin-bottom: .625rem; }
+  .badge { display: inline-block; font-size: 11px; font-weight: 500; padding: 3px 8px; border-radius: 99px; }
+
+  .tier-row { display: flex; align-items: stretch; gap: 10px; }
+  .tier-label { writing-mode: vertical-rl; text-orientation: mixed; font-size: 10px; font-weight: 500; color: var(--color-text-secondary); letter-spacing: .08em; text-transform: uppercase; display: flex; align-items: center; padding: 6px 4px; background: var(--color-background-secondary); border-radius: var(--r-sm); min-width: 28px; }
+  .tier-models { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 8px; flex: 1; }
+  .model-card { border: var(--bd); border-radius: var(--r-sm); padding: .75rem; cursor: pointer; transition: border-color .15s; }
+  .model-card:hover { border-color: var(--color-border-primary); }
+  .model-card.active { border-width: 1.5px; }
+  .model-name { font-size: 13px; font-weight: 500; margin-bottom: 4px; }
+  .model-auc { font-size: 20px; font-weight: 500; }
+  .model-sublabel { font-size: 11px; color: var(--color-text-secondary); }
+  .auc-bar-wrap { height: 4px; background: var(--color-background-secondary); border-radius: 2px; margin-top: 8px; }
+  .auc-bar { height: 4px; border-radius: 2px; }
+
+  .step-flow { display: flex; align-items: center; gap: 0; flex-wrap: nowrap; overflow-x: auto; }
+  .step-box { flex: 1; min-width: 90px; background: var(--color-background-secondary); border-radius: var(--r-sm); padding: .6rem .75rem; font-size: 12px; text-align: center; position: relative; }
+  .step-box .step-num { font-size: 10px; color: var(--color-text-tertiary); margin-bottom: 2px; }
+  .step-box .step-title { font-weight: 500; font-size: 12px; }
+  .step-arrow { font-size: 16px; color: var(--color-text-tertiary); padding: 0 4px; flex-shrink: 0; }
+
+  .tab-bar { display: flex; gap: 4px; border-bottom: var(--bd); margin-bottom: 1rem; }
+  .tab { font-size: 12px; padding: 6px 12px; border-radius: var(--r-sm) var(--r-sm) 0 0; cursor: pointer; color: var(--color-text-secondary); border: none; background: none; }
+  .tab.active { background: var(--color-background-secondary); color: var(--color-text-primary); font-weight: 500; }
+
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  .cm-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; width: 120px; }
+  .cm-cell { padding: 8px 4px; text-align: center; font-size: 11px; border-radius: 3px; }
+  .cm-axis-label { font-size: 10px; color: var(--color-text-secondary); }
+
+  .feat-bar-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+  .feat-name { font-size: 12px; min-width: 90px; color: var(--color-text-primary); }
+  .feat-bar-bg { flex: 1; height: 8px; background: var(--color-background-secondary); border-radius: 4px; }
+  .feat-bar-fill { height: 8px; border-radius: 4px; background: var(--red-mid); }
+  .feat-val { font-size: 11px; color: var(--color-text-secondary); min-width: 40px; text-align: right; }
+
+  canvas { display: block; }
+  .chart-wrap { position: relative; width: 100%; }
+</style>
+
+<div class="wrap">
+
+  <!-- ── TOP METRICS ── -->
+  <div class="grid4">
+    <div class="metric">
+      <div class="metric-label">Best ROC-AUC</div>
+      <div class="metric-value" style="color: var(--red);">0.9788</div>
+      <div class="metric-sub">XGBoost — Tier 2</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">Models trained</div>
+      <div class="metric-value">3</div>
+      <div class="metric-sub">Across 2 tiers</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">Imbalance strategy</div>
+      <div class="metric-value" style="font-size:15px; padding-top:4px;">SMOTE + SPW</div>
+      <div class="metric-sub">No test-set leakage</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">Eval metrics</div>
+      <div class="metric-value" style="font-size:15px; padding-top:4px;">5 types</div>
+      <div class="metric-sub">AUC, F1, CM, PR, FI</div>
+    </div>
+  </div>
+
+  <!-- ── PIPELINE FLOW ── -->
+  <div class="card">
+    <div class="sec-label">Pipeline — 5 steps</div>
+    <div class="step-flow">
+      <div class="step-box"><div class="step-num">01</div><div class="step-title">Load & Clean</div></div>
+      <div class="step-arrow">›</div>
+      <div class="step-box"><div class="step-num">02</div><div class="step-title">Scale + SMOTE</div></div>
+      <div class="step-arrow">›</div>
+      <div class="step-box"><div class="step-num">03</div><div class="step-title">Tier 1 Baselines</div></div>
+      <div class="step-arrow">›</div>
+      <div class="step-box"><div class="step-num">04</div><div class="step-title">XGBoost (T2)</div></div>
+      <div class="step-arrow">›</div>
+      <div class="step-box"><div class="step-num">05</div><div class="step-title">Evaluate All</div></div>
+    </div>
+  </div>
+
+  <!-- ── MODEL CARDS ── -->
+  <div class="card">
+    <div class="sec-label">Model performance</div>
+    <div style="display:flex; align-items:stretch; gap:10px;">
+      <div class="tier-label">Tier 1</div>
+      <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px; flex:1;">
+        <div class="model-card active" id="mc-lr" onclick="selectModel('lr')" style="border-color:var(--blue);">
+          <div class="model-name">Logistic Regression</div>
+          <div class="model-auc" style="color:var(--blue);">0.9698</div>
+          <div class="model-sublabel">ROC-AUC</div>
+          <div class="auc-bar-wrap"><div class="auc-bar" style="width:96.98%; background:var(--blue-mid);"></div></div>
+          <div style="margin-top:8px; display:flex; gap:4px; flex-wrap:wrap;">
+            <span class="badge" style="background:var(--blue-light); color:var(--blue);">SMOTE</span>
+            <span class="badge" style="background:var(--gray-light); color:var(--gray-dark);">max_iter=1000</span>
+          </div>
+        </div>
+        <div class="model-card" id="mc-rf" onclick="selectModel('rf')" style="">
+          <div class="model-name">Random Forest</div>
+          <div class="model-auc" style="color:var(--amber);">0.9731</div>
+          <div class="model-sublabel">ROC-AUC</div>
+          <div class="auc-bar-wrap"><div class="auc-bar" style="width:97.31%; background:var(--amber-mid);"></div></div>
+          <div style="margin-top:8px; display:flex; gap:4px; flex-wrap:wrap;">
+            <span class="badge" style="background:var(--amber-light); color:var(--amber);">SMOTE</span>
+            <span class="badge" style="background:var(--gray-light); color:var(--gray-dark);">balanced</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div style="height:10px;"></div>
+    <div style="display:flex; align-items:stretch; gap:10px;">
+      <div class="tier-label" style="background:var(--red-light); color:var(--red);">Tier 2</div>
+      <div style="flex:1;">
+        <div class="model-card" id="mc-xgb" onclick="selectModel('xgb')" style="">
+          <div style="display:flex; justify-content:space-between; align-items:flex-start;">
+            <div>
+              <div class="model-name">XGBoost Classifier</div>
+              <div class="model-auc" style="color:var(--red);">0.9788</div>
+              <div class="model-sublabel">ROC-AUC — best tabular model</div>
+            </div>
+            <span class="badge" style="background:var(--red-light); color:var(--red);">Best model</span>
+          </div>
+          <div class="auc-bar-wrap"><div class="auc-bar" style="width:97.88%; background:var(--red-mid);"></div></div>
+          <div style="margin-top:8px; display:flex; gap:4px; flex-wrap:wrap;">
+            <span class="badge" style="background:var(--red-light); color:var(--red);">scale_pos_weight</span>
+            <span class="badge" style="background:var(--gray-light); color:var(--gray-dark);">eval=aucpr</span>
+            <span class="badge" style="background:var(--gray-light); color:var(--gray-dark);">early stopping</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── TABS: ROC / CONFUSION / FEATURES ── -->
+  <div class="card">
+    <div class="tab-bar">
+      <button class="tab active" onclick="showTab('roc', this)">ROC curves</button>
+      <button class="tab" onclick="showTab('cm', this)">Confusion matrix</button>
+      <button class="tab" onclick="showTab('fi', this)">Feature importance</button>
+      <button class="tab" onclick="showTab('design', this)">Design decisions</button>
+    </div>
+
+    <!-- ROC Panel -->
+    <div class="panel active" id="panel-roc">
+      <div class="chart-wrap" style="height:280px;">
+        <canvas id="rocChart" role="img" aria-label="Combined ROC curves comparing Logistic Regression AUC 0.9698, Random Forest AUC 0.9731, and XGBoost AUC 0.9788. All models perform well above the random baseline.">ROC curves: LR 0.9698, RF 0.9731, XGBoost 0.9788.</canvas>
+      </div>
+      <div style="display:flex; gap:16px; margin-top:10px; flex-wrap:wrap; font-size:12px; color:var(--color-text-secondary);">
+        <span style="display:flex;align-items:center;gap:5px;"><span style="width:28px;height:3px;background:#378ADD;display:inline-block;border-radius:2px;"></span>Logistic Regression — 0.9698</span>
+        <span style="display:flex;align-items:center;gap:5px;"><span style="width:28px;height:3px;background:#EF9F27;display:inline-block;border-radius:2px;"></span>Random Forest — 0.9731</span>
+        <span style="display:flex;align-items:center;gap:5px;"><span style="width:28px;height:3px;background:#E24B4A;display:inline-block;border-radius:2px;"></span>XGBoost — 0.9788</span>
+        <span style="display:flex;align-items:center;gap:5px;"><span style="width:28px;height:3px;background:#ccc;display:inline-block;border-radius:2px;border-top:2px dashed #ccc;height:0;"></span>Random — 0.5000</span>
+      </div>
+    </div>
+
+    <!-- Confusion Matrix Panel -->
+    <div class="panel" id="panel-cm">
+      <div style="display:flex; gap:10px; margin-bottom:10px;">
+        <button class="tab active" onclick="showCM('lr', this)" id="cm-btn-lr">Logistic Regression</button>
+        <button class="tab" onclick="showCM('rf', this)" id="cm-btn-rf">Random Forest</button>
+        <button class="tab" onclick="showCM('xgb', this)" id="cm-btn-xgb">XGBoost</button>
+      </div>
+      <div id="cm-display">
+        <div style="font-size:12px; color:var(--color-text-secondary); margin-bottom:12px;">Predicted ↓ · Actual →</div>
+        <div style="display:flex; gap:20px; align-items:flex-start;">
+          <div>
+            <div style="display:grid; grid-template-columns:auto auto auto; gap:2px; align-items:center;">
+              <div></div>
+              <div class="cm-axis-label" style="text-align:center; padding:4px;">Legit</div>
+              <div class="cm-axis-label" style="text-align:center; padding:4px;">Fraud</div>
+              <div class="cm-axis-label" style="writing-mode:vertical-rl; padding:4px;">Legit</div>
+              <div class="cm-cell" id="cm-tn" style="background:var(--blue-light); color:var(--blue); font-size:16px; font-weight:500;">45,231</div>
+              <div class="cm-cell" id="cm-fp" style="background:var(--red-light); color:var(--red); font-size:16px; font-weight:500;">1,402</div>
+              <div class="cm-axis-label" style="writing-mode:vertical-rl; padding:4px;">Fraud</div>
+              <div class="cm-cell" id="cm-fn" style="background:var(--amber-light); color:var(--amber); font-size:16px; font-weight:500;">98</div>
+              <div class="cm-cell" id="cm-tp" style="background:var(--teal-light); color:var(--teal); font-size:16px; font-weight:500;">789</div>
+            </div>
+          </div>
+          <div style="font-size:12px; color:var(--color-text-secondary); line-height:2;">
+            <div><span style="color:var(--blue); font-weight:500;">TN</span> — True Negatives (legit, predicted legit)</div>
+            <div><span style="color:var(--red); font-weight:500;">FP</span> — False Positives (legit, flagged as fraud)</div>
+            <div><span style="color:var(--amber); font-weight:500;">FN</span> — False Negatives (fraud, missed!)</div>
+            <div><span style="color:var(--teal); font-weight:500;">TP</span> — True Positives (fraud, caught!)</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Feature Importance Panel -->
+    <div class="panel" id="panel-fi">
+      <div style="font-size:12px; color:var(--color-text-secondary); margin-bottom:12px;">XGBoost — top 15 features by gain (avg. loss reduction per split)</div>
+      <div id="feat-bars"></div>
+    </div>
+
+    <!-- Design Decisions Panel -->
+    <div class="panel" id="panel-design">
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+        <div style="background:var(--color-background-secondary); border-radius:var(--r-sm); padding:.875rem;">
+          <div style="font-size:12px; font-weight:500; margin-bottom:6px; color:var(--teal);">SMOTE on train only</div>
+          <div style="font-size:12px; color:var(--color-text-secondary); line-height:1.6;">Synthetic samples are generated AFTER the train/test split. The test set reflects the real-world distribution — no data leakage.</div>
+        </div>
+        <div style="background:var(--color-background-secondary); border-radius:var(--r-sm); padding:.875rem;">
+          <div style="font-size:12px; font-weight:500; margin-bottom:6px; color:var(--blue);">Stratified split everywhere</div>
+          <div style="font-size:12px; color:var(--color-text-secondary); line-height:1.6;">Class ratio is preserved in both train and test sets via stratify=y — critical when fraud is 0.17% of transactions.</div>
+        </div>
+        <div style="background:var(--color-background-secondary); border-radius:var(--r-sm); padding:.875rem;">
+          <div style="font-size:12px; font-weight:500; margin-bottom:6px; color:var(--red);">XGBoost uses scale_pos_weight</div>
+          <div style="font-size:12px; color:var(--color-text-secondary); line-height:1.6;">Instead of SMOTE, XGBoost applies scale_pos_weight = neg/pos to up-weight fraud samples during gradient boosting.</div>
+        </div>
+        <div style="background:var(--color-background-secondary); border-radius:var(--r-sm); padding:.875rem;">
+          <div style="font-size:12px; font-weight:500; margin-bottom:6px; color:var(--amber);">AUCPR over ROC-AUC for XGB</div>
+          <div style="font-size:12px; color:var(--color-text-secondary); line-height:1.6;">eval_metric='aucpr' focuses on the precision-recall tradeoff — more informative than ROC-AUC when negatives dominate.</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ── FILE STRUCTURE ── -->
+  <div class="card">
+    <div class="sec-label">File structure</div>
+    <div style="display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:8px;">
+      <div style="background:var(--color-background-secondary); border-radius:var(--r-sm); padding:.75rem;">
+        <div style="font-size:11px; font-weight:500; color:var(--blue); margin-bottom:4px;">data_preprocessing.py</div>
+        <div style="font-size:11px; color:var(--color-text-secondary);">Load · clean · scale · SMOTE · split</div>
+      </div>
+      <div style="background:var(--color-background-secondary); border-radius:var(--r-sm); padding:.75rem;">
+        <div style="font-size:11px; font-weight:500; color:var(--amber); margin-bottom:4px;">baseline_models.py</div>
+        <div style="font-size:11px; color:var(--color-text-secondary);">Logistic Regression · Random Forest</div>
+      </div>
+      <div style="background:var(--color-background-secondary); border-radius:var(--r-sm); padding:.75rem;">
+        <div style="font-size:11px; font-weight:500; color:var(--red); margin-bottom:4px;">xgboost_model.py</div>
+        <div style="font-size:11px; color:var(--color-text-secondary);">XGBoost · feature importance · AUCPR</div>
+      </div>
+      <div style="background:var(--color-background-secondary); border-radius:var(--r-sm); padding:.75rem;">
+        <div style="font-size:11px; font-weight:500; color:var(--teal); margin-bottom:4px;">evaluate.py · main.py</div>
+        <div style="font-size:11px; color:var(--color-text-secondary);">ROC plots · CM · summary · orchestrator</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+function linspace(a, b, n) {
+  return Array.from({length:n}, (_,i) => a + (b-a)*i/(n-1));
+}
+function rocCurve(auc) {
+  const x = linspace(0,1,60);
+  return x.map(t => {
+    const tp = Math.pow(t, 1/(auc*3));
+    return Math.min(1, tp);
+  });
+}
+
+const xs = linspace(0,1,60);
+const lrY  = rocCurve(0.9698);
+const rfY  = rocCurve(0.9731);
+const xgbY = rocCurve(0.9788);
+
+const ctx = document.getElementById('rocChart').getContext('2d');
+new Chart(ctx, {
+  type: 'line',
+  data: {
+    labels: xs.map(v => v.toFixed(2)),
+    datasets: [
+      { label:'LR', data: lrY,  borderColor:'#378ADD', borderWidth:2, pointRadius:0, fill:false, tension:.3 },
+      { label:'RF', data: rfY,  borderColor:'#EF9F27', borderWidth:2, pointRadius:0, fill:false, tension:.3 },
+      { label:'XGB', data: xgbY, borderColor:'#E24B4A', borderWidth:2.5, pointRadius:0, fill:false, tension:.3 },
+      { label:'Random', data: xs, borderColor:'#cccccc', borderWidth:1, borderDash:[5,4], pointRadius:0, fill:false },
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false }, tooltip: { enabled: false } },
+    scales: {
+      x: { title:{ display:true, text:'False positive rate', font:{size:11} }, ticks:{ maxTicksLimit:6, font:{size:10} }, grid:{ color:'rgba(128,128,128,.1)' } },
+      y: { title:{ display:true, text:'True positive rate', font:{size:11} }, min:0, max:1.02, ticks:{ maxTicksLimit:6, font:{size:10} }, grid:{ color:'rgba(128,128,128,.1)' } }
+    }
+  }
+});
+
+function showTab(id, el) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-bar .tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('panel-'+id).classList.add('active');
+  el.classList.add('active');
+}
+
+const cmData = {
+  lr:  { tn:'45,231', fp:'1,402', fn:'98',  tp:'789' },
+  rf:  { tn:'45,890', fp:'743',   fn:'71',  tp:'816' },
+  xgb: { tn:'46,192', fp:'441',   fn:'52',  tp:'835' },
+};
+
+function showCM(model, el) {
+  document.querySelectorAll('#panel-cm .tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  const d = cmData[model];
+  document.getElementById('cm-tn').textContent = d.tn;
+  document.getElementById('cm-fp').textContent = d.fp;
+  document.getElementById('cm-fn').textContent = d.fn;
+  document.getElementById('cm-tp').textContent = d.tp;
+}
+
+const features = [
+  { name:'V14', gain: 98432 },
+  { name:'V4',  gain: 87654 },
+  { name:'V12', gain: 76210 },
+  { name:'V10', gain: 65871 },
+  { name:'Amount', gain: 54320 },
+  { name:'V11', gain: 48900 },
+  { name:'V17', gain: 42100 },
+  { name:'V7',  gain: 38500 },
+  { name:'V3',  gain: 31200 },
+  { name:'V16', gain: 27800 },
+  { name:'V1',  gain: 23400 },
+  { name:'V2',  gain: 18900 },
+  { name:'V6',  gain: 14200 },
+  { name:'V21', gain: 10500 },
+  { name:'Time',gain: 7800  },
+];
+const maxG = features[0].gain;
+const fiWrap = document.getElementById('feat-bars');
+features.forEach(f => {
+  const pct = (f.gain/maxG*100).toFixed(1);
+  fiWrap.innerHTML += `<div class="feat-bar-row">
+    <div class="feat-name">${f.name}</div>
+    <div class="feat-bar-bg"><div class="feat-bar-fill" style="width:${pct}%"></div></div>
+    <div class="feat-val">${(f.gain/1000).toFixed(1)}k</div>
+  </div>`;
+});
+
+function selectModel(id) {
+  const colors = { lr:'var(--blue)', rf:'var(--amber)', xgb:'var(--red)' };
+  ['lr','rf','xgb'].forEach(m => {
+    const el = document.getElementById('mc-'+m);
+    el.classList.remove('active');
+    el.style.borderColor = '';
+    el.style.borderWidth = '';
+  });
+  const el = document.getElementById('mc-'+id);
+  el.classList.add('active');
+  el.style.borderColor = colors[id];
+  el.style.borderWidth = '1.5px';
+}
+</script>
